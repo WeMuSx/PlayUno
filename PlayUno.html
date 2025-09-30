@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UNO – Browser Edition</title>
+  <style>
+    :root{
+      --bg:#0b0f17; --panel:#101623; --gold:#e6c15a; --muted:#9aa3b2;
+      --red:#e11d48; --green:#16a34a; --blue:#2563eb; --yellow:#facc15;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial,sans-serif;background:radial-gradient(80vw 80vh at 50% -20%,rgba(230,193,90,.06),transparent),var(--bg);color:#e5e7eb}
+    .container{max-width:1100px;margin:0 auto;padding:24px}
+    .header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+    .logo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,var(--gold),#9f7f2f);box-shadow:0 0 24px rgba(230,193,90,.3)}
+    h1{margin:0;font-size:22px;color:var(--gold);letter-spacing:.5px}
+    .panel{background:rgba(16,22,35,.85);backdrop-filter:blur(6px);border:1px solid rgba(230,193,90,.18);border-radius:16px;box-shadow:0 0 40px rgba(230,193,90,.06)}
+    .row{display:grid;gap:16px}
+    @media(min-width:960px){.row{grid-template-columns:1fr 320px}}
+    .board{padding:16px}
+    .sidebar{padding:16px}
+    .section-title{font-weight:700;color:#e5e7eb;opacity:.9;margin:0 0 8px}
+    .stack{display:flex;flex-wrap:wrap;gap:10px}
+    .topbar{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:10px;font-size:14px;color:var(--muted)}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.35);font-size:12px}
+    .pill .dot{width:10px;height:10px;border-radius:999px}
+    .btn{appearance:none;border:1px solid rgba(230,193,90,.35);background:linear-gradient(180deg,#1b2335,#121827);color:#f3f4f6;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600}
+    .btn:hover{transform:translateY(-1px)}
+    .btn.primary{background:linear-gradient(180deg,var(--gold),#b99a3f);color:#111}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .players{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .player{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid rgba(230,193,90,.15)}
+    .player.turn{outline:1px solid rgba(250,204,21,.4)}
+    .player .name{flex:1;min-width:0}
+    .player .cards{font-size:12px;color:var(--muted)}
+    .zone{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin:10px 0 14px}
+    .pile{display:flex;align-items:center;justify-content:center;height:200px;position:relative}
+    .pile small{position:absolute;bottom:6px;opacity:.6}
+    .card{width:86px;height:128px;border-radius:14px;border:2px solid rgba(230,193,90,.28);box-shadow:0 6px 18px rgba(0,0,0,.35);position:relative;overflow:hidden;background:#374151;color:#fff;display:grid;place-items:center}
+    .card.big{width:112px;height:168px}
+    .card .inner{position:absolute;inset:0;padding:8px;display:grid;grid-template-rows:auto 1fr auto}
+    .card .corner{font-size:10px;opacity:.75}
+    .card .value{font-weight:900;font-size:36px;text-shadow:0 2px 10px rgba(0,0,0,.4)}
+    .card.red{background:linear-gradient(135deg,#ef4444,#b91c1c)}
+    .card.green{background:linear-gradient(135deg,#22c55e,#15803d)}
+    .card.blue{background:linear-gradient(135deg,#60a5fa,#1d4ed8)}
+    .card.yellow{background:linear-gradient(135deg,#fde047,#f59e0b);color:#111}
+    .deck{cursor:pointer}
+    .hand{display:flex;flex-wrap:wrap;gap:8px}
+    .hand .clickable{transform:translateY(0);transition:.15s}
+    .hand .clickable:hover{transform:translateY(-4px)}
+    .helper{font-size:13px;color:var(--muted);margin-top:8px}
+    .color-choices{display:flex;gap:8px;margin-top:8px}
+    .dot.red{background:var(--red)} .dot.green{background:var(--green)} .dot.blue{background:var(--blue)} .dot.yellow{background:var(--yellow)}
+    footer{opacity:.6;font-size:12px;margin-top:14px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo"></div>
+      <h1>UNO – Browser Edition</h1>
+    </div>
+
+    <div class="row">
+      <div class="panel board">
+        <div class="topbar">
+          <div class="pill">Ablagestapel: <span id="discardCount">0</span></div>
+          <div class="pill">Ziehstapel: <span id="deckCount">0</span></div>
+          <div class="pill">Aktive Farbe: <span class="dot" id="activeColorDot"></span></div>
+        </div>
+
+        <div class="zone">
+          <div class="pile" id="discardZone">
+            <div id="discardTop"></div>
+            <small>Oberste Karte</small>
+          </div>
+          <div class="pile">
+            <div id="deckView" class="card big deck"><div class="inner"><div class="corner">UNO</div><div class="value">Ziehen</div><div class="corner">Deck</div></div></div>
+            <small>Klicke, um zu ziehen</small>
+          </div>
+        </div>
+
+        <h3 class="section-title">Deine Hand</h3>
+        <div id="hand" class="hand"></div>
+        <div id="colorChooser" class="color-choices" style="display:none">
+          <button class="btn" data-color="red">Rot</button>
+          <button class="btn" data-color="green">Grün</button>
+          <button class="btn" data-color="blue">Blau</button>
+          <button class="btn" data-color="yellow">Gelb</button>
+        </div>
+        <div class="helper" id="helper">Tipp: Spiele eine passende Karte oder ziehe eine neue.</div>
+      </div>
+
+      <div class="panel sidebar">
+        <h3 class="section-title">Spieler</h3>
+        <div class="players" id="players"></div>
+        <hr style="border: none; border-top:1px solid rgba(240,200,90,.2); margin:14px 0"/>
+        <button id="newGameBtn" class="btn primary" style="width:100%">Neues Spiel (du + 3 Bots)</button>
+        <div class="helper" style="margin-top:10px">Einfaches Einzelspieler‑UNO gegen 3 Bots. Enthält Zahlen‑ & Aktionskarten (Skip, Reverse, +2, Wild, +4).</div>
+      </div>
+    </div>
+
+    <footer>
+      Fan‑Projekt. UNO ist ein Warenzeichen von Mattel; nicht verbunden oder unterstützt.
+    </footer>
+  </div>
+
+  <script>
+  // ===== UNO Logik (Vanilla JS) =====
+  const COLORS = ["red","green","blue","yellow"];
+  const A = {SKIP:"skip", REV:"reverse", D2:"+2", W:"wild", W4:"+4"};
+
+  function buildDeck(){
+    const d=[];
+    for(const c of COLORS){
+      d.push(card(c,0));
+      for(let n=1;n<=9;n++){ d.push(card(c,n), card(c,n)); }
+      for(let i=0;i<2;i++){ d.push(action(c,A.SKIP), action(c,A.REV), action(c,A.D2)); }
+    }
+    for(let i=0;i<4;i++) d.push(action(null,A.W));
+    for(let i=0;i<4;i++) d.push(action(null,A.W4));
+    return shuffle(d);
+  }
+  const uid=()=>Math.random().toString(36).slice(2);
+  const card=(color,value)=>({id:uid(),color,value});
+  const action=(color,action)=>({id:uid(),color,action});
+  function shuffle(a){
+    const b=[...a];
+    for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]} return b;
+  }
+
+  function canPlay(c, top, active){
+    if(!top) return true;
+    if(c.action===A.W||c.action===A.W4) return true;
+    const sameColor = c.color && (active ? c.color===active : c.color===top.color);
+    const sameNumber = (c.value!==undefined && top.value!==undefined && c.value===top.value);
+    const sameAction = (c.action && top.action && c.action===top.action);
+    return sameColor||sameNumber||sameAction;
+  }
+
+  function deal(deck, players){
+    const hands=Array.from({length:players},()=>[]);
+    let i=0; while(i<players*7){ hands[i%players].push(deck.pop()); i++; }
+    let top = deck.pop();
+    while(top && (!top.color || top.action===A.W || top.action===A.W4)){
+      deck.unshift(top); deck=shuffle(deck); top=deck.pop();
+    }
+    return {deck, hands, discard:[top], activeColor: top.color};
+  }
+
+  // ===== Spielzustand =====
+  const state = {
+    players: [], // {name,isBot}
+    hands: [], deck: [], discard: [], activeColor: null,
+    turn: 0, direction: 1, winner: null, awaitingColor: null,
+  };
+
+  function newGame(){
+    Object.assign(state,{winner:null,turn:0,direction:1,awaitingColor:null});
+    state.players=[{name:"Du",isBot:false},{name:"Bot A",isBot:true},{name:"Bot B",isBot:true},{name:"Bot C",isBot:true}];
+    let deck = buildDeck();
+    const res = deal(deck, state.players.length);
+    state.deck=res.deck; state.hands=res.hands; state.discard=res.discard; state.activeColor=res.activeColor;
+    render();
+    helper("Du beginnst. Spiele eine Karte oder ziehe.");
+  }
+
+  function reshuffle(){
+    const top = state.discard.pop();
+    state.deck = shuffle(state.discard);
+    state.discard=[top];
+  }
+
+  function nextIndex(i){ return (i + state.direction + state.players.length) % state.players.length; }
+  function advanceTurn(from, skip=0){ let steps=1+skip; let i=from; while(steps--) i = nextIndex(i); return i; }
+
+  function draw(idx,n=1){
+    for(let i=0;i<n;i++){
+      if(state.deck.length===0) reshuffle();
+      state.hands[idx].push(state.deck.pop());
+    }
+  }
+
+  function play(idx, cardId, chosenColor){
+    const hand = state.hands[idx];
+    const ci = hand.findIndex(c=>c.id===cardId);
+    if(ci===-1) return;
+    const c = hand[ci];
+    const top = state.discard[state.discard.length-1];
+    if(!canPlay(c,top,state.activeColor)) return;
+    hand.splice(ci,1);
+    state.discard.push(c);
+    // Farbmanagement
+    if(c.action===A.W||c.action===A.W4){ state.activeColor = chosenColor || state.activeColor; }
+    else { state.activeColor = c.color || state.activeColor; }
+
+    let skip=0;
+    if(c.action===A.SKIP) skip=1;
+    if(c.action===A.REV) state.direction*=-1;
+    if(c.action===A.D2){ const t=nextIndex(idx); draw(t,2); skip=1; }
+    if(c.action===A.W4){ const t=nextIndex(idx); draw(t,4); skip=1; }
+
+    if(hand.length===0){ state.winner = state.players[idx]; }
+    state.turn = advanceTurn(idx,skip);
+    render();
+  }
+
+  // ===== Bot-Logik =====
+  function botMove(){
+    if(state.winner) return;
+    const idx=state.turn; if(!state.players[idx].isBot) return;
+    const hand=state.hands[idx];
+    // Finde legbare Karten
+    const playable = hand.filter(c=>canPlay(c, state.discard.at(-1), state.activeColor));
+    let chosenColor = null;
+    if(playable.length){
+      // Heuristik: bevorzuge Farbe, die der Bot am häufigsten hat
+      const colorCounts={};
+      for(const c of hand){ if(c.color) colorCounts[c.color]=(colorCounts[c.color]||0)+1; }
+      playable.sort((a,b)=> ( (b.color?colorCounts[b.color]||0:0) - (a.color?colorCounts[a.color]||0:0) ));
+      const card=playable[0];
+      if(card.action===A.W||card.action===A.W4){
+        // wähle stärkste Farbe
+        chosenColor = Object.entries(colorCounts).sort((a,b)=>b[1]-a[1])[0]?.[0] || COLORS[Math.floor(Math.random()*4)];
+      }
+      setTimeout(()=>play(idx,card.id,chosenColor), 600);
+    } else {
+      // ziehen und weiter
+      setTimeout(()=>{ draw(idx,1); state.turn = advanceTurn(idx,0); render(); }, 500);
+    }
+  }
+
+  // ===== UI =====
+  const el = sel => document.querySelector(sel);
+  const handEl = el('#hand');
+  const discardTopEl = el('#discardTop');
+  const discardCountEl = el('#discardCount');
+  const deckCountEl = el('#deckCount');
+  const playersEl = el('#players');
+  const activeDot = el('#activeColorDot');
+  const helperEl = el('#helper');
+  const chooser = el('#colorChooser');
+
+  function helper(txt){ helperEl.textContent = txt; }
+
+  function colorDot(color){ activeDot.className = 'dot ' + (color||''); activeDot.style.display='inline-block'; activeDot.style.width='12px'; activeDot.style.height='12px'; borderRadius='999px'; }
+
+  function cardHTML(c, big=false){
+    const cls = ['card', big?'big':'', c.color||''].join(' ');
+    const val = (c.value!==undefined)? c.value : c.action?.toUpperCase();
+    return `<div class="${cls}"><div class="inner"><div class="corner">UNO</div><div class="value">${val}</div><div class="corner">Edition</div></div></div>`
+  }
+
+  function render(){
+    // Spielerleiste
+    playersEl.innerHTML='';
+    state.players.forEach((p,i)=>{
+      const div=document.createElement('div');
+      div.className='player'+(i===state.turn?' turn':'');
+      div.innerHTML=`<div class="dot" style="background:${COLORS.includes(state.activeColor)?({red:'var(--red)',green:'var(--green)',blue:'var(--blue)',yellow:'var(--yellow)'}[state.activeColor]):'transparent'};width:10px;height:10px;border-radius:50%"></div>
+        <div class="name">${p.name}</div><div class="cards">${state.hands[i].length} Karten</div>`;
+      playersEl.appendChild(div);
+    });
+
+    // Deck & Discard
+    deckCountEl.textContent = state.deck.length;
+    discardCountEl.textContent = state.discard.length;
+    colorDot(state.activeColor);
+    discardTopEl.innerHTML = cardHTML(state.discard.at(-1), true);
+
+    // Hand (nur Spieler 0)
+    handEl.innerHTML='';
+    const myIdx=0; const top=state.discard.at(-1);
+    state.hands[myIdx].forEach(c=>{
+      const btn=document.createElement('button');
+      btn.className='clickable';
+      btn.innerHTML = cardHTML(c,false);
+      const legal = canPlay(c, top, state.activeColor) && state.turn===myIdx && !state.winner;
+      btn.disabled = !legal;
+      btn.style.border='none'; btn.style.background='transparent'; btn.style.padding='0';
+      btn.onclick=()=>{
+        if(c.action===A.W||c.action===A.W4){
+          chooser.style.display='flex';
+          chooser.querySelectorAll('button').forEach(b=>{
+            b.onclick=()=>{ chooser.style.display='none'; play(myIdx,c.id,b.dataset.color); maybeBots(); };
+          });
+        } else { play(myIdx,c.id); maybeBots(); }
+      };
+      handEl.appendChild(btn);
+    });
+
+    if(state.winner){
+      helper(`🎉 Gewinner: ${state.winner.name}`);
+    } else if(state.turn===0) {
+      helper('Du bist am Zug.');
+    } else {
+      helper(`Warte: ${state.players[state.turn].name} überlegt...`);
+    }
+  }
+
+  function maybeBots(){
+    // Wenn ein Bot am Zug ist, führen
+    setTimeout(()=>botMove(), 650);
+  }
+
+  // Interaktionen
+  el('#deckView').addEventListener('click',()=>{
+    if(state.winner) return;
+    if(state.turn!==0) return;
+    draw(0,1); state.turn = advanceTurn(0,0); render(); maybeBots();
+  });
+
+  el('#newGameBtn').addEventListener('click', newGame);
+
+  // Start
+  newGame();
+  </script>
+</body>
+</html>
